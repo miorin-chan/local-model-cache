@@ -2,7 +2,7 @@
 
 All notable changes to `@miorin/local-model-cache` will be documented in this file.
 
-## 0.1.0 (unreleased)
+## 0.1.0 — 2026-12-21
 
 - Verified, resumable multi-file model downloads and local disk cache with SHA-256 verification,
   `O_NOFOLLOW` path guards, hard-link atomic publishing, cross-process locking and safe removal.
