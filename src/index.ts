@@ -1,15 +1,18 @@
 import { unlinkSync, type BigIntStats } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { changed, directory as directoryInfo, exclusive, regular, statFile, unchanged, verify } from './disk.js'
-import { downloadFile } from './download.js'
-import { compile, defaultCacheRoot, ModelCacheError, origins, segment, type Model } from './model.js'
+import { downloadFile, recoverFile } from './download.js'
+import { compile, defaultCacheRoot, ModelCacheError, segment, type Model } from './model.js'
+import { register, type ModelSource } from './sources.js'
 
-export { defaultCacheRoot, defineModel, ModelCacheError, type ErrorCode, type Model, type ModelFile } from './model.js'
+export { defaultCacheRoot, defineModel, ModelCacheError, type ErrorCode, type Model, type ModelFile, type SourceFile } from './model.js'
+export { huggingFace, type ModelSource } from './sources.js'
 
 export interface CacheOptions {
   readonly root?: string
   readonly namespace?: string
-  readonly huggingFaceOrigins?: readonly string[]
+  /** Named sources for this cache only. No built-in registrations. */
+  readonly sources?: Readonly<Record<string, ModelSource>>
   /** Set to zero to try sources in the configured order without HEAD requests. */
   readonly probeTimeoutMs?: number
   /** Additional rounds on network, HTTP 429 and server failures. Defaults to one. */
@@ -33,6 +36,8 @@ export interface DownloadProgress {
 }
 
 export interface DownloadOptions extends InspectOptions {
+  /** Replace the default candidates for this download with registered names or explicit resolvers. */
+  readonly sources?: readonly (string | ModelSource)[]
   readonly onProgress?: (progress: DownloadProgress) => void
 }
 
@@ -75,14 +80,14 @@ function checkEntries(entries: Entry[]) {
 
 export function createModelCache(options: CacheOptions = {}): ModelCache {
   const root = join(absolute(options.root ?? defaultCacheRoot()), segment(options.namespace ?? 'default'))
-  const hosts = origins(options.huggingFaceOrigins ?? ['https://huggingface.co'])
+  const selectSources = register(options.sources)
   const { probeTimeoutMs = 3000, retries = 1, fetch = globalThis.fetch } = options
   if (!Number.isInteger(probeTimeoutMs) || probeTimeoutMs < 0 || probeTimeoutMs > 2_147_483_647
     || !Number.isSafeInteger(retries) || retries < 0) throw new RangeError('Invalid download options')
   const checks = new Map<string, { info: BigIntStats; sha256: string }>()
 
   function snapshot(model: Model, options: InspectOptions) {
-    const { id, assets, key, totalBytes } = compile(model, hosts)
+    const { id, assets, key, totalBytes } = compile(model)
     const base = join(root, id, key)
     const managed = join(base, 'files')
     const part = (path: string) => join(base, 'partial', path)
@@ -157,6 +162,7 @@ export function createModelCache(options: CacheOptions = {}): ModelCache {
     async download(model, options = {}) {
       const { base, managed, signal, locate, part, scan } = snapshot(model, options)
       const { onProgress } = options
+      const resolveSources = selectSources(options.sources)
       if (!directoryInfo(join(base, '.lock'))) {
         const { result: existing } = await locate()
         if (existing.state === 'ready') return existing.directory
@@ -166,8 +172,16 @@ export function createModelCache(options: CacheOptions = {}): ModelCache {
         if (result.state === 'invalid') throw new ModelCacheError('conflict', 'Refusing to replace unexpected files')
         if (!missing.length) return result.directory
         const { totalBytes } = result
-        let complete = totalBytes - missing.reduce((sum, file) => sum + file.bytes, 0)
+        const pending = []
         for (const file of missing) {
+          signal.throwIfAborted()
+          const path = join(managed, file.path)
+          const info = await recoverFile(file, part(file.path), path, signal)
+          if (info) checks.set(path, { info, sha256: file.sha256 })
+          else pending.push(resolveSources(file))
+        }
+        let complete = totalBytes - pending.reduce((sum, file) => sum + file.bytes, 0)
+        for (const file of pending) {
           signal.throwIfAborted()
           const path = join(managed, file.path)
           const info = await downloadFile(file, part(file.path), path, {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-export type ErrorCode = 'manifest' | 'unsafe' | 'conflict' | 'not-ready' | 'changed' | 'busy'
+export type ErrorCode = 'manifest' | 'source' | 'unsafe' | 'conflict' | 'not-ready' | 'changed' | 'busy'
   | 'network' | 'http' | 'integrity'
 
 export class ModelCacheError extends Error {
@@ -37,14 +37,20 @@ export interface ModelFile {
 }
 
 export type Model = { readonly id: string } & ({
-  readonly source: { readonly type: 'huggingface'; readonly repo: string; readonly revision: string }
+  readonly source?: { readonly type: 'huggingface'; readonly repo: string; readonly revision: string }
   readonly files: readonly (ModelFile & { readonly remotePath?: string })[]
 } | {
   readonly source: { readonly type: 'https' }
   readonly files: readonly (ModelFile & { readonly url: string; readonly mirrors?: readonly string[] })[]
 })
 
-export interface Asset extends ModelFile {
+export interface SourceFile extends ModelFile {
+  readonly modelId: string
+  readonly remotePath: string
+  readonly source: Model['source']
+}
+
+export interface Asset extends SourceFile {
   readonly urls: readonly string[]
 }
 
@@ -71,26 +77,16 @@ export function https(value: string, base?: string): URL {
   return url
 }
 
-export function origins(values: readonly string[]): string[] {
-  if (!Array.isArray(values) || !values.length) invalid()
-  return values.map(value => {
-    const url = https(value)
-    if (url.pathname !== '/' || url.search) invalid()
-    return url.origin
-  })
-}
-
-export function compile(model: Model, hosts: readonly string[]) {
+export function compile(model: Model) {
   if (!model || typeof model !== 'object') invalid()
   const id = segment(model.id)
   const { source, files } = model
   if (!Array.isArray(files) || !files.length) invalid()
-  let prefix: string | undefined
   if (source?.type === 'huggingface') {
     if (relative(source.repo).split('/').length !== 2 || typeof source.revision !== 'string'
       || !/^[a-f0-9]{40}$/i.test(source.revision)) invalid()
-    prefix = `/${source.repo}/resolve/${source.revision}/`
-  } else if (source?.type !== 'https') invalid()
+  } else if (source !== undefined && source?.type !== 'https') invalid()
+  const location = source && Object.freeze({ ...source })
 
   const names = new Set<string>()
   let totalBytes = 0
@@ -103,15 +99,14 @@ export function compile(model: Model, hosts: readonly string[]) {
     names.add(key)
     totalBytes += file.bytes
     if (!Number.isSafeInteger(totalBytes)) invalid()
-    let urls: string[]
-    if (prefix) {
-      const remote = 'remotePath' in file && file.remotePath !== undefined ? relative(file.remotePath) : path
-      urls = hosts.map(origin => origin + prefix + remote)
-    } else {
+    let urls: string[] = []
+    if (source?.type === 'https') {
       if (!('url' in file) || (file.mirrors !== undefined && !Array.isArray(file.mirrors))) invalid()
       urls = [file.url, ...file.mirrors ?? []].map(url => https(url).href)
     }
-    return { path, bytes: file.bytes, sha256: file.sha256.toLowerCase(), urls: [...new Set(urls)] }
+    const remotePath = 'remotePath' in file && file.remotePath !== undefined ? relative(file.remotePath) : path
+    return { modelId: id, source: location, remotePath, path, bytes: file.bytes,
+      sha256: file.sha256.toLowerCase(), urls: [...new Set(urls)] }
   })
   for (const name of names) {
     const parts = name.split('/')
@@ -124,6 +119,6 @@ export function compile(model: Model, hosts: readonly string[]) {
 }
 
 export function defineModel<const T extends Model>(model: T): T {
-  compile(model, ['https://huggingface.co'])
+  compile(model)
   return model
 }

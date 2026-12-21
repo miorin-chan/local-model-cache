@@ -134,15 +134,19 @@ async function publish(file: Asset, part: string, destination: string, signal: A
   return published
 }
 
+// Cancellation after the final write may leave a complete file that needs only verification.
+export async function recoverFile(file: Asset, part: string, destination: string, signal: AbortSignal) {
+  const existing = statFile(part)
+  if (existing?.size === BigInt(file.bytes)) {
+    directory(dirname(destination), true)
+    return publish(file, part, destination, signal)
+  }
+}
+
 export async function downloadFile(file: Asset, part: string, destination: string, options: Transfer) {
   directory(dirname(destination), true)
   directory(dirname(part), true)
   const { signal } = options
-  const existing = statFile(part)
-  if (existing?.size === BigInt(file.bytes)) {
-    const published = await publish(file, part, destination, signal)
-    if (published) return published
-  }
   const urls = await ordered(file.urls, options)
   for (let round = 0; ; round++) {
     let transient = false

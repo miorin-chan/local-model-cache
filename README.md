@@ -10,9 +10,12 @@ then `pnpm add /absolute/path/to/local-model-cache` in the consuming project.
 ## Get a model directory
 
 ```ts
-import { createModelCache, defineModel } from '@miorin/local-model-cache'
+import { createModelCache, defineModel, huggingFace } from '@miorin/local-model-cache'
 
-const cache = createModelCache({ namespace: 'dictation' })
+const cache = createModelCache({
+  namespace: 'dictation',
+  sources: { hf: huggingFace('https://huggingface.co') },
+})
 const model = defineModel({
   id: 'qwen2.5-0.5b-instruct',
   source: {
@@ -68,7 +71,30 @@ Deletion affects everyone sharing a snapshot.
 
 ## Sources and failures
 
-`huggingFaceOrigins` defaults to `['https://huggingface.co']`.
+The package has no preset hosts. `createModelCache` registers named `sources` for that instance only.
+Downloads use all applicable registered sources by default.
+An HTTPS manifest uses its own URLs and mirrors exclusively.
+Pass `sources` to `download` to replace either list for one call.
+Mix registered names and inline functions or pass an empty array to disable network downloads.
+HTTPS redirects can still lead to other hosts.
+
+```ts
+// Use only the registered hf source.
+await cache.download(model, { sources: ['hf'] })
+
+// Use just these two sites for this request, without fallback to hf.
+await cache.download(model, { sources: [
+  huggingFace('https://mirror.example.org'),
+  ({ sha256 }) => `https://store.example.org/objects/${sha256}`,
+] })
+```
+
+A custom source is a synchronous function receiving `modelId`, `source`, `path`, `remotePath`, `bytes` and `sha256`.
+Return an HTTPS URL or `undefined` to skip that file.
+Omit the model's `source` when functions handle all routing.
+Unknown names, unsafe URLs and missing files without a usable source fail with code `source`.
+Switching sources preserves cached files and partial downloads.
+
 With multiple sources, the first successful HEAD probe gets priority.
 If all probes fail, downloads follow the configured order.
 Set `probeTimeoutMs` (default 3000) to zero to skip probes.

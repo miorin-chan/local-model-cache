@@ -9,9 +9,12 @@
 ## 从清单取得模型目录
 
 ```ts
-import { createModelCache, defineModel } from '@miorin/local-model-cache'
+import { createModelCache, defineModel, huggingFace } from '@miorin/local-model-cache'
 
-const cache = createModelCache({ namespace: 'dictation' })
+const cache = createModelCache({
+  namespace: 'dictation',
+  sources: { hf: huggingFace('https://huggingface.co') },
+})
 const model = defineModel({
   id: 'qwen2.5-0.5b-instruct',
   source: {
@@ -59,7 +62,28 @@ Linux 使用 `$XDG_CACHE_HOME/miorin/models`，后者默认位于 `~/.cache` 下
 
 ## 下载源与错误
 
-`huggingFaceOrigins` 默认只有 `https://huggingface.co`。
+包不预设站点。`createModelCache` 的 `sources` 只在当前实例中注册，默认使用全部适用的注册源。
+HTTPS 清单自带的直链和镜像优先，默认仅使用这些地址。
+`download` 的 `sources` 可单独覆盖本次的完整列表，允许混用已注册名称和临时函数。
+显式传空数组可禁止下载。候选源仍可通过 HTTPS 重定向到其他站点。
+
+```ts
+// 这次只用已注册的 hf。
+await cache.download(model, { sources: ['hf'] })
+
+// 这次只用下列两个站点，不会回退到 hf。
+await cache.download(model, { sources: [
+  huggingFace('https://mirror.example.org'),
+  ({ sha256 }) => `https://store.example.org/objects/${sha256}`,
+] })
+```
+
+自定义源是同步函数，接收 `modelId`、`source`、`path`、`remotePath`、`bytes` 和 `sha256`，
+返回 HTTPS 地址，不适用时返回 `undefined`。
+完全由函数确定地址时，模型可省略 `source`。
+名称未知、地址非法或缺文件且没有适用源时，抛出 `code` 为 `source` 的错误。
+切换来源仍能复用已有文件和下载片段。
+
 多个来源会并行探测 HEAD，优先尝试最先成功的来源，全部失败则沿用配置顺序。
 `probeTimeoutMs` 默认 3000，设为 0 可关闭探测。
 网络、HTTP 或校验失败时尝试其他来源，网络故障、429 或服务端错误默认多试一轮，`retries: 0` 可关闭额外重试。

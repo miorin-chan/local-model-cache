@@ -4,7 +4,7 @@ import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, symlinkSync
 import { isAbsolute, join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import { createModelCache, defaultCacheRoot, defineModel } from '@miorin/local-model-cache'
+import { createModelCache, defaultCacheRoot, defineModel, huggingFace } from '@miorin/local-model-cache'
 import { model, multi, offline, temporary } from './fixtures.mts'
 
 test('offline inspection has no side effects and cache identities isolate versions and plugins', async t => {
@@ -38,7 +38,7 @@ test('reject unsafe names, conflicts, unpinned releases, bad sizes, hashes and c
   assert.throws(() => defineModel({ ...model, files: new Array(1) }), bad)
   assert.throws(() => createModelCache({ root: 'relative' }), { code: 'unsafe' })
   assert.throws(() => createModelCache({ namespace: '..' }), bad)
-  assert.throws(() => createModelCache({ huggingFaceOrigins: ['http://unsafe.test'] }), bad)
+  assert.throws(() => huggingFace('http://unsafe.test'), { code: 'source' })
 })
 
 test('reuse an existing directory read-only, including offline, and detect later corruption', async t => {
@@ -62,7 +62,7 @@ test('reuse an existing directory read-only, including offline, and detect later
 test('preflight all files before writing or deleting and protect unrelated files', async t => {
   const root = temporary(t)
   let requests = 0
-  const cache = createModelCache({ root, fetch: async input => {
+  const cache = createModelCache({ root, sources: { hf: huggingFace('https://hf.test') }, fetch: async input => {
     requests++
     return new Response(String(input).endsWith('config.json') ? '{}' : 'abcdef')
   } })

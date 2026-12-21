@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createModelCache, ModelCacheError } from '@miorin/local-model-cache'
+import { createModelCache, huggingFace, ModelCacheError } from '@miorin/local-model-cache'
 import { model, multi, temporary } from './fixtures.mts'
 
 function chunks(...data: string[]) {
@@ -18,7 +18,7 @@ test('cancel mid-file, keep completed files and resume in a fresh instance', asy
   const root = temporary(t)
   const controller = new AbortController()
   const urls: string[] = []
-  const cache = createModelCache({ root, fetch: async input => {
+  const cache = createModelCache({ root, sources: { upstream: huggingFace('https://huggingface.co') }, fetch: async input => {
     urls.push(String(input))
     return urls.length === 1 ? new Response('{}') : chunks('abc', 'def')
   } })
@@ -34,11 +34,11 @@ test('cancel mid-file, keep completed files and resume in a fresh instance', asy
   assert.equal(status.storedBytes, 5)
   assert.equal(existsSync(join(status.directory, 'onnx/model.onnx')), false)
   const resumed = createModelCache({ root, fetch: async (input, init) => {
-    assert.equal(input, urls[1])
+    assert.equal(input, urls[1].replace('huggingface.co', 'mirror.test'))
     assert.equal(new Headers(init?.headers).get('Range'), 'bytes=3-')
     return range()
   } })
-  const path = await resumed.download(multi)
+  const path = await resumed.download(multi, { sources: [huggingFace('https://mirror.test')] })
   assert.equal(readFileSync(join(path, 'onnx/model.onnx'), 'utf8'), 'abcdef')
   assert.equal((await resumed.inspect(multi)).state, 'ready')
 })
@@ -72,7 +72,7 @@ for (const mode of ['ignore', '416', 'wrong-range', 'bad-prefix', 'remove']) {
 test('prefer successful probes, fall back after bad checksums, never probe a ready model', async t => {
   const root = temporary(t)
   const calls: string[] = []
-  const cache = createModelCache({ root, huggingFaceOrigins: ['https://a.test', 'https://b.test'],
+  const cache = createModelCache({ root, sources: { a: huggingFace('https://a.test'), b: huggingFace('https://b.test') },
     fetch: async (input, init) => {
       const url = new URL(String(input))
       calls.push(`${init?.method} ${url.host}`)
