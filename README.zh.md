@@ -57,7 +57,7 @@ Linux 使用 `$XDG_CACHE_HOME/miorin/models`，后者默认位于 `~/.cache` 下
   进度中的 `fileBytes` 和 `fileTotalBytes` 描述当前文件，重新下载时进度可能回退。
   取消后再次调用即可续传。所有操作均接受 `signal`，建议给下载设置总时限。
 - 用户确认后调用 `remove(model, { expectedBytes: state.storedBytes, canRemove: () => !inUse })`，返回删除的字节数。
-  `canRemove` 同步执行。只读结果应隐藏删除操作。删除仅作用于可写目录，保留空目录和无关文件。
+  `canRemove` 同步执行。只读结果应隐藏删除操作。删除只涉及受管理的文件，保留空目录和无关文件。
   遇到 `invalid` 需先人工核对冲突文件。
 
 ## 下载源与错误
