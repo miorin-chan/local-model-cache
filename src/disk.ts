@@ -1,10 +1,24 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { constants, lstatSync, mkdirSync, readdirSync, renameSync, rmdirSync, unlinkSync,
+import { constants, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmdirSync, unlinkSync,
   writeFileSync, type BigIntStats } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { ModelCacheError, type ModelFile } from './model.js'
+
+const TMP = resolve(tmpdir())
+const REAL_TMP = realpathSync(TMP)
+
+// Canonicalize only the OS temp-dir alias (e.g. macOS /var -> /private/var) so
+// callers keep rejecting any symlink inside user or test roots.
+export function normalizeCacheRoot(path: string): string {
+  if (!isAbsolute(path)) throw new ModelCacheError('unsafe', 'Expected an absolute cache path')
+  const resolved = resolve(path)
+  return REAL_TMP !== TMP && (resolved === TMP || resolved.startsWith(TMP + sep))
+    ? REAL_TMP + resolved.slice(TMP.length)
+    : resolved
+}
 
 export const metadata = (path: string) => lstatSync(path, { bigint: true, throwIfNoEntry: false })
 export const same = (a: BigIntStats, b?: BigIntStats) => !!b && a.dev === b.dev && a.ino === b.ino

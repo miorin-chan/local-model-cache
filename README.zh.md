@@ -57,7 +57,8 @@ Linux 使用 `$XDG_CACHE_HOME/miorin/models`，后者默认位于 `~/.cache` 下
   进度中的 `fileBytes` 和 `fileTotalBytes` 描述当前文件，重新下载时进度可能回退。
   取消后再次调用即可续传。所有操作均接受 `signal`，建议给下载设置总时限。
 - 用户确认后调用 `remove(model, { expectedBytes: state.storedBytes, canRemove: () => !inUse })`，返回删除的字节数。
-  `canRemove` 同步执行。只读结果应隐藏删除操作。删除只涉及受管理的文件，保留空目录和无关文件。
+  `canRemove` 同步执行。只读结果应隐藏删除操作。
+  删除只涉及受管理的文件，保留空目录和无关文件。
   遇到 `invalid` 需先人工核对冲突文件。
 
 ## 下载源与错误
@@ -90,5 +91,21 @@ await cache.download(model, { sources: [
 可注入兼容标准 `fetch` 的传输函数。
 
 `ModelCacheError.code` 区分清单、路径、文件冲突和下载错误。
-下载错误提供来源站点和可用的 HTTP 状态码。文件系统错误和取消直接向调用方传递。
+下载错误提供来源站点和可用的 HTTP 状态码。
+文件系统错误和取消直接向调用方传递。
+
+## 受管运行环境与常驻子进程
+
+包同时导出纯 Node.js 的本地推理基础设施工具：
+
+- `normalizeCacheRoot(path)` 拒绝相对路径，仅规范化系统临时目录别名（如 macOS `/var` → `/private/var`），
+  保留用户目录下的符号链接拦截。
+- `resolveUvTarget`、`probePythonRuntime`、
+  `installUvRuntime` 与 `createPythonRuntime` 管理固定版本 `astral-sh/uv`（`UV_VERSION`）的 Python 3.12 虚拟环境，
+  写盘前先校验压缩包 SHA-256，并提供单飞状态追踪；外部指定的 `pythonPath` 保持只读。
+- `createJsonLineWorker`、`createWorkerCoordinator`、
+  `parseIdleTimeoutMs` 与 `isWindowsAccessViolation` 监督 `stdio` JSON-lines 常驻子进程，
+  支持可选软取消（保热态）、启动期 GPU→CPU 回退、`captureStderr: false` 隐私隔离、跨引擎单常驻互斥、
+  空闲自动卸载与不抢占在途任务的 `wake()` 预热。
+
 开发验证使用 `npm run check` 和 `npm pack --dry-run`。

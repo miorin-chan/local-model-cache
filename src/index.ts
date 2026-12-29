@@ -1,12 +1,23 @@
 import { unlinkSync, type BigIntStats } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
-import { changed, directory as directoryInfo, exclusive, regular, statFile, unchanged, verify } from './disk.js'
+import { changed, directory as directoryInfo, exclusive, normalizeCacheRoot, regular, statFile, unchanged, verify } from './disk.js'
 import { downloadFile, recoverFile } from './download.js'
 import { compile, defaultCacheRoot, ModelCacheError, segment, type Model } from './model.js'
 import { register, type ModelSource } from './sources.js'
 
+export { normalizeCacheRoot }
 export { defaultCacheRoot, defineModel, ModelCacheError, type ErrorCode, type Model, type ModelFile, type SourceFile } from './model.js'
 export { huggingFace, type ModelSource } from './sources.js'
+export {
+  createPythonRuntime, installUvRuntime, probePythonRuntime, resolveUvTarget, UV_VERSION,
+  type HostInfo, type InstallUvRuntimeOptions, type ManagedPythonRuntime, type ManagedPythonRuntimeOptions,
+  type ProbePythonOptions, type PythonRuntimeStatus, type ResolveUvTargetOptions, type UvTarget,
+} from './uv-runtime.js'
+export {
+  createJsonLineWorker, createWorkerCoordinator, isWindowsAccessViolation, parseIdleTimeoutMs, WINDOWS_AV_CODES,
+  type CoordinatedWorker, type CoordinatorRunHooks, type JsonLineLaunchSpec, type JsonLineRequestOptions,
+  type JsonLineWorker, type JsonLineWorkerOptions, type WorkerCoordinator, type WorkerCoordinatorOptions,
+} from './worker.js'
 
 export interface CacheOptions {
   readonly root?: string

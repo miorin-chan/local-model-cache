@@ -106,4 +106,20 @@ You can inject a compatible `fetch`.
 `ModelCacheError.code` distinguishes manifest, path, conflict and download errors.
 Download errors include the origin and HTTP status when available.
 Filesystem and cancellation errors propagate.
+
+## Managed runtimes and resident workers
+
+The package also exports pure-Node helpers for local inference hosts:
+
+- `normalizeCacheRoot(path)` rejects relative paths and canonicalizes only the OS temp-dir alias (such
+  as `/var` to `/private/var` on macOS) so symlink guards stay strict for user roots.
+- `resolveUvTarget`, `probePythonRuntime`, `installUvRuntime`,
+  and `createPythonRuntime` manage pinned `astral-sh/uv` (`UV_VERSION`) Python 3.12 virtual environments
+  with digest verification before writing to disk and single-flight status tracking.
+  External `pythonPath` overrides stay read-only.
+- `createJsonLineWorker`, `createWorkerCoordinator`, `parseIdleTimeoutMs`,
+  and `isWindowsAccessViolation` supervise resident `stdio` JSON-lines worker processes
+  with optional soft cancellation, startup GPU-to-CPU fallback, `captureStderr: false` privacy isolation,
+  single-resident multi-engine serialization, idle unload, and non-preempting `wake()`.
+
 Run `npm run check` and `npm pack --dry-run` to verify a checkout.
