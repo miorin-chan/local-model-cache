@@ -1,6 +1,6 @@
 {
   "name": "@miorin/local-model-cache",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Verified, resumable downloads and local disk storage for model files in Node.js.",
   "type": "module",
   "license": "MIT",
