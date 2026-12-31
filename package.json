@@ -33,7 +33,7 @@
   "scripts": {
     "prepare": "pnpm run build 1>&2",
     "build": "node scripts/build.mts",
-    "typecheck": "tsc -p tsconfig.test.json",
+    "typecheck": "tsc -p tsconfig.json",
     "test": "pnpm run build && node --test test/*.test.mts",
     "check": "pnpm test && pnpm run typecheck && node scripts/build.mts --check"
   },
