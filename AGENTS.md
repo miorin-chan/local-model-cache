@@ -9,4 +9,4 @@ Package-specific rules for `@miorin/local-model-cache`, supplementing the enclos
   Test the public package with disposable cache roots and fixture downloads.
   Never write to the user's actual cache during tests.
 - Use Node.js 22.18+ and `pnpm install --frozen-lockfile`.
-  Run `npm run check` and `npm pack --dry-run`.
+  Run `pnpm run check` and `pnpm pack --dry-run`.

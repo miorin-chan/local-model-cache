@@ -4,7 +4,7 @@
 
 Download and verify model files in the user's local cache.
 This ESM library runs on Node.js 22.18+ with no runtime dependencies.
-Run `pnpm install --frozen-lockfile` and `npm run build` in a checkout,
+Run `pnpm install --frozen-lockfile` and `pnpm run build` in a checkout,
 then `pnpm add /absolute/path/to/local-model-cache` in the consuming project.
 
 ## Get a model directory
@@ -122,4 +122,4 @@ The package also exports pure-Node helpers for local inference hosts:
   with optional soft cancellation, startup GPU-to-CPU fallback, `captureStderr: false` privacy isolation,
   single-resident multi-engine serialization, idle unload, and non-preempting `wake()`.
 
-Run `npm run check` and `npm pack --dry-run` to verify a checkout.
+Run `pnpm run check` and `pnpm pack --dry-run` to verify a checkout.

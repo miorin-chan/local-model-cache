@@ -3,7 +3,7 @@
 [English](README.md) · [产品设计](DESIGN.md)
 
 在用户的本地缓存目录下载、校验和管理模型文件。适用于 Node.js 22.18+，使用 ESM，无运行时依赖。
-源码检出后执行 `pnpm install --frozen-lockfile` 和 `npm run build`。
+源码检出后执行 `pnpm install --frozen-lockfile` 和 `pnpm run build`。
 在调用方项目中用 `pnpm add /绝对路径/local-model-cache` 接入。
 
 ## 从清单取得模型目录
@@ -108,4 +108,4 @@ await cache.download(model, { sources: [
   支持可选软取消（保热态）、启动期 GPU→CPU 回退、`captureStderr: false` 隐私隔离、跨引擎单常驻互斥、
   空闲自动卸载与不抢占在途任务的 `wake()` 预热。
 
-开发验证使用 `npm run check` 和 `npm pack --dry-run`。
+开发验证使用 `pnpm run check` 和 `pnpm pack --dry-run`。
